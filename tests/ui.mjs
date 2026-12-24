@@ -43,7 +43,7 @@ try {
     window.cine = {
       tv: async (key, value) => {
         window.tvCalls.push([key, value]);
-        if (key === "volume") return value === "toggle" ? "CineOS · +6 dB" : "40%";
+        if (key === "volume") return value === "toggle" ? "CineOS · Android Direct · +6 dB" : value === "route" ? "CineOS · Emulator · +6 dB" : "40%";
         if (key === "status")
           return window.readyTV
             ? {
@@ -286,6 +286,8 @@ try {
   await click("tvBoost");
   assert.match(await page.locator(".tvLevel").innerText(), /\+6 dB/);
   await shot("AudioBoost");
+  await click("tvRoute");
+  assert.match(await page.locator(".tvLevel").innerText(),/Emulator/);
   await click("tvMixer");
   await click("android-org.jellyfin.androidtv");
   await click("tvWatch");

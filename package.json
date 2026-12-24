@@ -1,6 +1,6 @@
 {
   "name": "cineos",
-  "version": "0.3.17",
+  "version": "0.3.18",
   "description": "Controller-first cinema for Windows",
   "main": "desktop/main.cjs",
   "scripts": {
@@ -71,6 +71,7 @@
     ],
     "npmRebuild": false,
     "extraResources": [
+      {"from":"vendor/scrcpy","to":"scrcpy"},
       {"from":"build/CineOS-Mixer.exe","to":"CineOS-Mixer.exe"},
       {
         "from": "tools/Setup-Google-TV.bat",

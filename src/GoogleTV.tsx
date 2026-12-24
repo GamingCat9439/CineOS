@@ -312,7 +312,7 @@ export function GoogleTV({
               <B id="tvBoost" onClick={() => volume("toggle")}>{level.startsWith("CineOS") ? "Disable boost" : "Enable boost"}</B>
               <B id="tvMixer" onClick={() => api.tv("mixer").catch(error)}>Windows mixer</B>
             </div>
-            {level.startsWith("CineOS") && <p>Boost up to +30 dB. CineOS temporarily mutes the emulator during playback.</p>}
+            {level.startsWith("CineOS") && <B id="tvRoute" onClick={()=>volume("route")}>{level.includes("Android Direct")?"Use emulator audio":"Use Android Direct"}</B>}
           </>}
           <p className="tvNotice" role="status">
             {busy ? "Working…" : message || state?.fault || ""}

@@ -13,6 +13,7 @@
   "build/icon.ico",
   "build/installerHeader.bmp",
   "build/installerSidebar.bmp",
+  "desktop/direct.cjs",
   "desktop/library.cjs",
   "desktop/main.cjs",
   "desktop/preload.cjs",
@@ -76,6 +77,7 @@
   "src/style.css",
   "tests/audio.mjs",
   "tests/desktop.test.mjs",
+  "tests/direct.test.mjs",
   "tests/library.test.mjs",
   "tests/mixer.test.mjs",
   "tests/pcm.test.mjs",
@@ -88,5 +90,7 @@
   "tools/Setup-Google-TV.bat",
   "tools/tv-mixer/go.mod",
   "tools/tv-mixer/main_windows.go",
-  "tsconfig.json"
+  "tsconfig.json",
+  "vendor/scrcpy/LICENSE",
+  "vendor/scrcpy/server.jar"
 ]

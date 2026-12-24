@@ -265,3 +265,10 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## scrcpy server 5.2
+
+The unmodified Genymobile scrcpy-server-v5.2 is distributed in vendor/scrcpy/server.jar (packaged as resources/scrcpy/server.jar) under the Apache License 2.0. See the accompanying LICENSE in that directory.
+
+- Source and release: https://github.com/Genymobile/scrcpy/releases/tag/v5.2
+- SHA-256: 24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56

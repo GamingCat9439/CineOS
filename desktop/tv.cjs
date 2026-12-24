@@ -206,7 +206,8 @@ function createTV({
       }
       if (stopAudio?.retrying) return "Reconnecting TV audio…";
       if (stopAudio?.failed) return "Audio unavailable · Reopen TV";
-      return "CineOS · " + (gain === -33 ? "Muted" : (gain > 0 ? "+" : "") + gain + " dB");
+      const route=stopAudio?.route?.() || (db.legacyAudio?"Emulator":"Android Direct");
+      return "CineOS · " + route + " · " + (gain === -33 ? "Muted" : (gain > 0 ? "+" : "") + gain + " dB");
     }
     if (key === "mixer") return shell.openExternal("ms-settings:apps-volume");
     if (key === "leave") {
@@ -368,8 +369,14 @@ function createTV({
     await check(sdk);
     const args = ["-s", serial];
     if (key === "volume") {
-      if (!["get", "up", "down", "toggle"].includes(value))
+      if (!["get", "up", "down", "toggle", "route"].includes(value))
         throw Error("Unknown volume action.");
+      if (value === "route") {
+        if (stopMirror || db.audioTV!==selected) throw Error("Enable boost first.");
+        db.legacyAudio=!db.legacyAudio;
+        save();
+        return command("volume","get");
+      }
       if (value === "toggle") {
         if (stopMirror) throw Error("Return to the TV menu first.");
         db.audioTV = db.audioTV === selected ? "" : selected;
@@ -462,7 +469,13 @@ function createTV({
       stopMirror = await mirror(win(), sdk, serial.slice(9), selected);
       if (db.audioTV === selected) {
         lastAudio = undefined;
-        try { stopAudio = listen(win(), serial.slice(9), selected, gain); }
+        const view=win(), id=serial, name=selected;
+        const fallback=value=>listen(view,id.slice(9),name,value);
+        const jar=path.join(app?.isPackaged?process.resourcesPath:path.join(__dirname,"../vendor"),"scrcpy","server.jar");
+        try {
+          stopAudio = db.legacyAudio ? fallback(gain) :
+            require("./direct.cjs").direct({win:view,sdk,serial:id,name,jar,gain,adb,fallback});
+        }
         catch { win().webContents.send("tv-audio", {error:"Audio unavailable · Using emulator sound"}); }
       }
       win().focus();

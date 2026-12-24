@@ -158,3 +158,13 @@ When boost is enabled, CineOS checks incoming stereo samples before amplificatio
 After repeated underruns the audio worklet increases the starting buffer in 32 ms steps up to about 192 ms at 48 kHz. A longer pause returns it to normal. This may add some audio delay on a busy machine. Press View after playing a video, then choose Advanced diagnostics. Output shows the playback path, underruns and backlog resets. Channel repairs counts detected anomalies per channel, not audible clicks. No samples are recorded.
 
 The synthetic regression fixture in tests/repair.test.mjs checks a clean reference wave and deliberately damaged packets. It does not measure a Windows sound card.
+
+## Android Direct in 0.3.18
+
+Boost now defaults to Android Direct. When you select Watch in CineOS with boost enabled, CineOS asks the selected local TV emulator to route its audio output through a temporary scrcpy 5.2 server. This avoids the emulator's streamAudio path while leaving video and input unchanged. The helper is included in the download. It runs through the configured Android SDK's ADB with video, microphone input and device controls disabled. It installs no APK. Audio is played live over a local forwarded socket at 48 kHz, stereo, 16-bit. No audio files are saved.
+
+CineOS removes its temporary JAR and forwarding rule on normal exit. An abrupt shutdown or disconnected device can prevent cleanup. The direct audio source can have a different level. Start with low speaker volume at +6 dB before increasing boost. Some apps may restrict audio capture. On connection failure CineOS tries the previous audio path automatically. Select Use emulator audio from the TV menu to prefer that path manually. Disable boost to leave audio entirely with the emulator.
+
+Advanced diagnostics shows the last route and peak signal level. If audio is still distorted, a short video of the symptom with the route and gain shown is useful. Avoid including private material.
+
+The bundled Apache-2.0 server is pinned by SHA-256 in desktop/direct.cjs. See NOTICES.md. Development builds require the vendor directory from this archive.

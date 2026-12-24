@@ -195,6 +195,8 @@ test("TV media controls verify changes on the selected emulator only", async () 
   fixed = true;
   assert.match(await volume("up"),/fixed/);
   assert.match(await volume("toggle"),/\+6 dB/);
+  assert.match(await volume("route"),/Emulator/);
+  assert.match(await volume("route"),/Android Direct/);
   for(let i=0;i<9;i++) await volume("up");
   assert.match(await volume("get"),/\+30 dB/);
   await volume("toggle");
