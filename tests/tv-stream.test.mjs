@@ -81,3 +81,73 @@ test("keyboard uses authenticated emulator text requests and validates lengths",
    for(const v of ["","a".repeat(513),"\n",null]) assert.throws(()=>stream.sendText(client,"test",v));
  }finally{client.destroy();server.close();}
 });
+
+async function audioFixture(t,respond){
+  const server=createServer(),win=new EventEmitter(),events=[];
+  let attempts=0;
+  server.on("stream",s=>{
+    const parts=[];
+    s.on("data",chunk=>parts.push(chunk));
+    s.on("end",()=>respond(s,++attempts,stream.fields(Buffer.concat(parts).subarray(5))[1]));
+  });
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  win.isDestroyed=()=>false;
+  win.webContents={send:(_,data)=>events.push(data)};
+  const stop=listen(win,5554,"CineOS_TV",6,{port:server.address().port,token:"test"});
+  t.after(()=>{stop();server.close();});
+  return {stop,events,win,attempts:()=>attempts};
+}
+async function until(check){
+  for(let i=0;i<200;i++){
+    if(check())return;
+    await new Promise(r=>setTimeout(r,10));
+  }
+  assert.fail("Timed out waiting for audio");
+}
+const sample=Buffer.from([0,0,0,0,6,26,4,0,1,0,1]);
+test("reconnects once after EOF and keeps gain while waiting",async t=>{
+  const {events,stop,attempts}=await audioFixture(t,(s,n)=>{
+    s.respond({":status":200});
+    if(n===1)s.end(sample);else s.write(sample);
+  });
+  await until(()=>stop.retrying);
+  stop.gain(15);
+  await until(()=>events.filter(e=>e?.pcm).length===2);
+  assert.equal(attempts(),2);
+  assert.equal(events.at(-2).gain,15);
+  assert.match(stop.diagnostics(),/receiving.*2 attempts/);
+  assert(!stop.failed);
+});
+test("handles format rejection by requesting 44.1 kHz",async t=>{
+  const {events,stop}=await audioFixture(t,(s,n,rate)=>{
+    assert.equal(rate,n===1?48000:44100);
+    if(n===1){s.respond({":status":200,"grpc-status":"3"});s.end();}
+    else{s.respond({":status":200});s.write(sample);}
+  });
+  await until(()=>events.some(e=>e?.pcm));
+  assert.equal(events.at(-2).rate,44100);
+  assert.match(stop.diagnostics(),/44100 Hz.*gRPC 3/);
+});
+test("empty or isolated corrupt packets do not kill playback",async t=>{
+  const {events,stop,attempts}=await audioFixture(t,s=>{
+    s.respond({":status":200});
+    s.write(Buffer.concat([Buffer.alloc(5),Buffer.from([0,0,0,0,4,26,2,1,2]),sample]));
+  });
+  await until(()=>events.some(e=>e?.pcm));
+  assert.match(stop.diagnostics(),/1 skipped/);
+  assert.equal(attempts(),1);
+});
+test("leaving TV cancels retry and does not expose credentials",async t=>{
+  const {win,stop,attempts}=await audioFixture(t,s=>{s.respond({":status":200,"grpc-status":"14","grpc-message":"private-string"});s.end();});
+  await until(()=>stop.retrying);
+  win.emit("closed");
+  await new Promise(r=>setTimeout(r,400));
+  assert.equal(attempts(),1);
+  assert.doesNotMatch(stop.diagnostics(),/private-string|test/);
+});
+test("unsupported stream shows reason and restores emulator sound",async t=>{
+  const {events,stop}=await audioFixture(t,s=>{s.respond({":status":200,"grpc-status":"12"});s.end();});
+  await until(()=>stop.failed);
+  assert.equal(events.at(-2),null);
+  assert.match(events.at(-1).error,/gRPC 12/);
+});

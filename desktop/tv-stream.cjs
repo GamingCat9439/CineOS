@@ -26,7 +26,7 @@ function fields(buf) {
 function pngFrame(buf){const p=fields(buf), png=p[4];if(!Buffer.isBuffer(png)||!png.length)return null;if(png.length<24||!png.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')))throw Error('Invalid PNG frame');return {png,width:png.readUInt32BE(16),height:png.readUInt32BE(20)};}
 function rawFrame(buf){const p=fields(buf), pixels=p[4];if(!Buffer.isBuffer(pixels)||!pixels.length)return null;const f=Buffer.isBuffer(p[1])?fields(p[1]):{};const width=f[3]||p[2],height=f[4]||p[3];if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height*4!==pixels.length)throw Error('Invalid RGBA frame');return {pixels,width,height};}
 // Copy each HTTP/2 fragment directly into its final message buffer.
-function parser(onFrame, decode=pngFrame){
+function parser(onFrame, decode=pngFrame, allowEmpty=false){
   const header=Buffer.alloc(5); let message=null, offset=0;
   return chunk=>{while(chunk.length){
     const target=message||header;
@@ -37,6 +37,7 @@ function parser(onFrame, decode=pngFrame){
     if(!message){
       if(header[0]!==0)throw Error('Unexpected gRPC compression');
       const length=header.readUInt32BE(1);
+      if(!length && allowEmpty)continue;
       if(!length||length>MAX)throw Error('Invalid gRPC frame size');
       message=Buffer.allocUnsafe(length);
     }else{const complete=message;message=null;const frame=decode(complete);if(frame)onFrame(frame);}

@@ -104,8 +104,9 @@ function createTV({
     queue = Promise.resolve(),
     pending = 0, lastMirror = null, logs = "";
   const config = () => discoverSDK(db.sdk);
-  let stopAudio, gain = 6;
+  let stopAudio, lastAudio, gain = 6;
   function detach() {
+    if (stopAudio?.diagnostics) lastAudio = stopAudio.diagnostics();
     stopAudio?.();
     stopAudio = undefined;
     if (stopMirror?.diagnostics) { try { lastMirror = stopMirror.diagnostics(); } catch { /* Window may have closed. */ } }
@@ -203,6 +204,7 @@ function createTV({
         gain = Math.min(30, Math.max(-33, gain + (value === "up" ? 3 : -3)));
         stopAudio?.gain(gain);
       }
+      if (stopAudio?.retrying) return "Reconnecting TV audio…";
       if (stopAudio?.failed) return "Audio unavailable · Reopen TV";
       return "CineOS · " + (gain === -33 ? "Muted" : (gain > 0 ? "+" : "") + gain + " dB");
     }
@@ -277,8 +279,10 @@ function createTV({
       const details = ["Device: "+selected,"ADB: "+(id||"offline"),...conf.split(/\r?\n/).filter(x=>/^(hw\.(gpu\.mode|lcd\.(width|height|density)|ramSize|cpu\.ncore))\s*=/.test(x))];
       if(id) for(const args of [["getprop","sys.boot_completed"],["wm","size"],["wm","density"]]) details.push(args.join(" ")+": "+await adb(sdk,["-s",id,"shell",...args]).catch(()=>"unavailable"));
       const dimensions=stopMirror?.diagnostics?.() || lastMirror;
+      const audio = stopAudio?.diagnostics?.() || lastAudio;
+      if (audio) details.push("TV audio (last view): "+audio);
       details.push("Framebuffer stream (last view): "+JSON.stringify(dimensions||"not measured"),"Renderer log: "+(logs.slice(-1800)||"not captured"));
-      const answer=await dialog.showMessageBox(win(),{title:"Google TV diagnostics",message:"Display and boot diagnostics",detail:details.join("\n"),buttons:id?["Close","Save Android PNG"]:["Close"],defaultId:0,cancelId:0});
+      const answer=await dialog.showMessageBox(win(),{title:"Google TV diagnostics",message:"Google TV diagnostics",detail:details.join("\n"),buttons:id?["Close","Save Android PNG"]:["Close"],defaultId:0,cancelId:0});
       if(answer.response===1 && id){const file=await dialog.showSaveDialog(win(),{defaultPath:"CineOS-Android.png",filters:[{name:"PNG",extensions:["png"]}]});if(!file.canceled && file.filePath){const result=await run(path.join(sdk,"platform-tools","adb.exe"),["-s",id,"exec-out","screencap","-p"],{encoding:"buffer",maxBuffer:20*1024*1024,timeout:15000,windowsHide:true});fs.writeFileSync(file.filePath,result.stdout);}}
       return;
     }
@@ -457,6 +461,7 @@ function createTV({
       detach();
       stopMirror = await mirror(win(), sdk, serial.slice(9), selected);
       if (db.audioTV === selected) {
+        lastAudio = undefined;
         try { stopAudio = listen(win(), serial.slice(9), selected, gain); }
         catch { win().webContents.send("tv-audio", {error:"Audio unavailable · Using emulator sound"}); }
       }

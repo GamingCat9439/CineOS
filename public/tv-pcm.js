@@ -1,4 +1,4 @@
-// Fixed 48 kHz stereo. All indices are sample frames, independent of packet boundaries.
+// Stereo at the negotiated AudioContext rate. All indices are sample frames, independent of packet boundaries.
 const CAP = 32768, MASK = CAP - 1, PRELOAD = 4608, FADE = 240;
 class TVPCM extends AudioWorkletProcessor {
   constructor() {

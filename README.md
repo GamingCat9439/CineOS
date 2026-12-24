@@ -144,3 +144,9 @@ In direct typing mode +, = and - remain volume shortcuts. Use the on-screen keyb
 Boost now plays a continuous stereo stream on the audio thread. It buffers about 96 ms before starting, corrects small differences between the two clocks, fades when data runs out and blends back to live audio after a long stall. This can add a little latency. Chromium falls back to scheduled buffers if the worklet cannot load. The default +6 dB level, +30 dB ceiling and Windows session mixer remain in place. If only loud passages sound rough, reduce boost one or two steps.
 
 Run npm test for simulated burst, underrun and recovery cases. After npm run build, set CHROME to the Chromium executable and run node tests/audio.mjs to test both playback paths.
+
+## TV audio recovery in 0.3.16
+
+A disconnected audio stream now retries up to five times while the video stays open. CineOS keeps the selected gain, releases its temporary mixer mute during recovery and can retry at 44.1 kHz. Empty messages and isolated corrupt packets no longer stop playback. A long pause alone does not trigger a restart.
+
+If the problem recurs, press View and open Advanced diagnostics. TV audio (last view) shows the rate, packet count, skipped packets, connection attempts and last failure. Reopening Watch starts a new session. The diagnostics summary does not contain audio data or authentication tokens.

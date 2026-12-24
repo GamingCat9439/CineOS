@@ -82,7 +82,7 @@ ipcRenderer.on("tv-stream-error", (_event,message)=>{clearTV();console.warn(mess
 
 // Load the bundled worklet once per TV session. Keep an AudioBuffer fallback
 // for Electron installations that restrict file-based worklet modules.
-let sink, waiting, tail;
+let sink, waiting, tail, audioRate = 48000;
 function startPCM(ctx) {
   waiting=[];
   const fallback=()=>{
@@ -120,7 +120,7 @@ function playPCM(pcm) {
   }
   const now=sound.currentTime;
   const samples=new DataView(pcm.buffer,pcm.byteOffset,pcm.byteLength);
-  const buffer=sound.createBuffer(2,samples.byteLength/4,48000);
+  const buffer=sound.createBuffer(2,samples.byteLength/4,audioRate);
   for(let ch=0;ch<2;ch++) {
     const out=buffer.getChannelData(ch);
     for(let i=0;i<out.length;i++)out[i]=samples.getInt16(i*4+ch*2,true)/32768;
@@ -166,7 +166,8 @@ ipcRenderer.on("tv-audio", (_event, data) => {
   try {
     if (data.gain !== undefined) {
       if (!sound) {
-        sound = new AudioContext({latencyHint:"balanced",sampleRate:48000});
+        audioRate = data.rate === 44100 ? 44100 : 48000;
+        sound = new AudioContext({latencyHint:"balanced",sampleRate:audioRate});
         const limiter = sound.createDynamicsCompressor();
         limiter.threshold.value = -6;
         limiter.knee.value = 3;

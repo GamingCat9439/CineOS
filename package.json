@@ -1,6 +1,6 @@
 {
   "name": "cineos",
-  "version": "0.3.15",
+  "version": "0.3.16",
   "description": "Controller-first cinema for Windows",
   "main": "desktop/main.cjs",
   "scripts": {
