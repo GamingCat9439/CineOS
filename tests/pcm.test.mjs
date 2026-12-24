@@ -55,3 +55,21 @@ test("large backlog rejoins live audio with a crossfade",()=>{
  assert.equal(after.at(-1),-0.5);
  assert(node.write-node.read<4800);
 });
+test("repeated short stalls increase buffering, a pause resets it",()=>{
+ const node=new PCM();
+ const reports=[];
+ node.port.postMessage=data=>reports.push(data);
+ for(let i=0;i<2;i++){
+   push(node,4800);
+   render(node,6200);
+ }
+ assert.equal(node.underruns,2);
+ assert(node.target>4800);
+ push(node,4800);
+ assert(render(node,128).every(x=>x===0));
+ push(node,1920);
+ assert(render(node,512).at(-1)>0);
+ render(node,40000);
+ assert.equal(node.target,4608);
+ assert.deepEqual([...reports.at(-1)],[3,0]);
+});

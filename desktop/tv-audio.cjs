@@ -1,3 +1,4 @@
+const { repair } = require("./repair.cjs");
 const http2 = require("node:http2");
 const { discoverEndpoint, parser, fields } = require("./tv-stream.cjs");
 
@@ -36,6 +37,8 @@ function decode(message, rate = 48000) {
 
 // One lifetime per Watch session. Each attempt owns its decoder, mixer and HTTP/2 socket.
 function listen(win, port, name, gain, endpoint) {
+  const stats = { spikes: 0, joins: 0, gaps: 0 };
+  let playback = "waiting for output";
   let active,
     closed = false,
     retry,
@@ -54,6 +57,7 @@ function listen(win, port, name, gain, endpoint) {
     if (!old) return;
     active = undefined;
     clearTimeout(old.timer);
+    old.removeStats?.();
     old.unguard?.();
     old.stream?.destroy();
     old.client?.destroy();
@@ -70,6 +74,7 @@ function listen(win, port, name, gain, endpoint) {
     if (closed || win.isDestroyed()) return stop();
     const current = (active = {});
     attempts++;
+    const clean = repair(stats);
     let valid = 0,
       bad = 0;
     function fail(why, alternate = false, permanent = false) {
@@ -107,6 +112,27 @@ function listen(win, port, name, gain, endpoint) {
       client.on("goaway", () => fail("Emulator closed connection"));
       if (process.platform === "win32" && target.pid) {
         const { app, ipcMain } = require("electron");
+        function report(event, mode, starved, resets) {
+          if (
+            event.sender !== win.webContents ||
+            !["worklet", "scheduled"].includes(mode)
+          )
+            return;
+          if (
+            ![starved, resets].every((n) => Number.isSafeInteger(n) && n >= 0)
+          )
+            return;
+          playback =
+            mode +
+            " · " +
+            starved +
+            " underruns · " +
+            resets +
+            " backlog resets";
+        }
+        ipcMain.on("tv-audio-stats", report);
+        current.removeStats = () =>
+          ipcMain.removeListener("tv-audio-stats", report);
         current.unguard = require("./tv-mixer.cjs").guard(
           win,
           target.pid,
@@ -143,7 +169,7 @@ function listen(win, port, name, gain, endpoint) {
           if (++valid >= 50) failures = 0;
           stop.retrying = false;
           state = "receiving";
-          send({ pcm });
+          send({ pcm: clean(pcm) });
         },
         (message) => {
           try {
@@ -195,7 +221,16 @@ function listen(win, port, name, gain, endpoint) {
     " skipped · " +
     attempts +
     " attempts · last issue " +
-    reason;
+    reason +
+    "\nOutput: " +
+    playback +
+    "\nChannel repairs: " +
+    stats.spikes +
+    " spikes · " +
+    stats.joins +
+    " joins · " +
+    stats.gaps +
+    " gaps";
   stop.gain = (value) => {
     gain = value;
     if (active) send({ gain });

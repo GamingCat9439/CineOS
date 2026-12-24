@@ -150,3 +150,11 @@ Run npm test for simulated burst, underrun and recovery cases. After npm run bui
 A disconnected audio stream now retries up to five times while the video stays open. CineOS keeps the selected gain, releases its temporary mixer mute during recovery and can retry at 44.1 kHz. Empty messages and isolated corrupt packets no longer stop playback. A long pause alone does not trigger a restart.
 
 If the problem recurs, press View and open Advanced diagnostics. TV audio (last view) shows the rate, packet count, skipped packets, connection attempts and last failure. Reopening Watch starts a new session. The diagnostics summary does not contain audio data or authentication tokens.
+
+## TV click suppression in 0.3.17
+
+When boost is enabled, CineOS checks incoming stereo samples before amplification. It interpolates isolated spikes and brief runs of zero samples, and smooths large steps between packets. This is a local heuristic and may soften a sharp transient. It cannot recover missing content or fix distortion already present in the source.
+
+After repeated underruns the audio worklet increases the starting buffer in 32 ms steps up to about 192 ms at 48 kHz. A longer pause returns it to normal. This may add some audio delay on a busy machine. Press View after playing a video, then choose Advanced diagnostics. Output shows the playback path, underruns and backlog resets. Channel repairs counts detected anomalies per channel, not audible clicks. No samples are recorded.
+
+The synthetic regression fixture in tests/repair.test.mjs checks a clean reference wave and deliberately damaged packets. It does not measure a Windows sound card.

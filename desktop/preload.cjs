@@ -82,7 +82,7 @@ ipcRenderer.on("tv-stream-error", (_event,message)=>{clearTV();console.warn(mess
 
 // Load the bundled worklet once per TV session. Keep an AudioBuffer fallback
 // for Electron installations that restrict file-based worklet modules.
-let sink, waiting, tail, audioRate = 48000;
+let sink, waiting, tail, audioRate = 48000, underruns = 0, resets = 0;
 function startPCM(ctx) {
   waiting=[];
   const fallback=()=>{
@@ -100,6 +100,9 @@ function startPCM(ctx) {
       sink.disconnect();
       sink=null;
       nextTime=0;
+    };
+    sink.port.onmessage=({data})=>{
+      if(sound===ctx) [underruns,resets]=data;
     };
     sink.connect(level);
     const queue=waiting;
@@ -125,12 +128,13 @@ function playPCM(pcm) {
     const out=buffer.getChannelData(ch);
     for(let i=0;i<out.length;i++)out[i]=samples.getInt16(i*4+ch*2,true)/32768;
   }
-  if(nextTime>now+0.35)return;
+  if(nextTime>now+0.35){resets++;return;}
   const source=sound.createBufferSource(),gate=sound.createGain();
   source.buffer=buffer;
   source.connect(gate).connect(level);
   if(nextTime<now+0.008) {
-    nextTime=now+0.096;
+    if(nextTime)underruns++;
+    nextTime=now+(underruns>1?0.16:0.096);
     gate.gain.setValueAtTime(0,nextTime);
     gate.gain.linearRampToValueAtTime(1,nextTime+Math.min(0.005,buffer.duration/2));
   } else if(tail) tail.gain.cancelScheduledValues(nextTime-0.005);
@@ -144,6 +148,7 @@ let sound, level, nextTime = 0, audioNotice;
 let pulseAt = 0;
 function closeAudio() {
   if (sound) ipcRenderer.send("tv-audio-playing",false);
+  underruns=resets=0;
   pulseAt = 0;
   if (sound) void sound.close();
   sink?.port.close();
@@ -196,6 +201,7 @@ ipcRenderer.on("tv-audio", (_event, data) => {
     playPCM(data.pcm);
     if (sound.state === "running" && now >= pulseAt) {
       ipcRenderer.send("tv-audio-playing",true);
+      if(!waiting)ipcRenderer.send("tv-audio-stats",sink?"worklet":"scheduled",underruns,resets);
       pulseAt = now + 0.5;
     }
   } catch {
