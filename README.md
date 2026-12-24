@@ -138,3 +138,9 @@ Run npm test for local gRPC fixtures and volume controls. Run node tests/audio.m
 Open a search field with Xbox A or Enter. Type on a physical keyboard, or click the right stick (F2) for the controller keyboard. Choose Done to send the text, then press Enter or A to submit in the TV app. B cancels the overlay. Backspace deletes one character. Escape goes back. X and Y on a physical keyboard now type letters. The Xbox buttons still control playback and Home.
 
 In direct typing mode +, = and - remain volume shortcuts. Use the on-screen keyboard for those symbols. The emulator's authenticated sendKey API accepts printable ASCII in this integration, up to 512 characters per submission. Android keyboard layouts and app-specific search widgets can affect input. The controller text preview is visible, so avoid using it for passwords.
+
+## TV audio buffering in 0.3.15
+
+Boost now plays a continuous stereo stream on the audio thread. It buffers about 96 ms before starting, corrects small differences between the two clocks, fades when data runs out and blends back to live audio after a long stall. This can add a little latency. Chromium falls back to scheduled buffers if the worklet cannot load. The default +6 dB level, +30 dB ceiling and Windows session mixer remain in place. If only loud passages sound rough, reduce boost one or two steps.
+
+Run npm test for simulated burst, underrun and recovery cases. After npm run build, set CHROME to the Chromium executable and run node tests/audio.mjs to test both playback paths.

@@ -80,13 +80,74 @@ ipcRenderer.on("tv-stream", (_event, frame) => {
 });
 ipcRenderer.on("tv-stream-error", (_event,message)=>{clearTV();console.warn(message);});
 
-// A short scheduling buffer smooths gRPC jitter without accumulating delay.
+// Load the bundled worklet once per TV session. Keep an AudioBuffer fallback
+// for Electron installations that restrict file-based worklet modules.
+let sink, waiting, tail;
+function startPCM(ctx) {
+  waiting=[];
+  const fallback=()=>{
+    if(sound!==ctx)return;
+    const queue=waiting;
+    waiting=null;
+    for(const pcm of queue) playPCM(pcm);
+  };
+  if(!ctx.audioWorklet) { fallback(); return; }
+  ctx.audioWorklet.addModule(new URL("./tv-pcm.js",document.baseURI).href).then(()=>{
+    if(sound!==ctx)return;
+    sink=new AudioWorkletNode(ctx,"cineos-pcm",{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
+    sink.onprocessorerror=()=>{
+      if(sound!==ctx)return;
+      sink.disconnect();
+      sink=null;
+      nextTime=0;
+    };
+    sink.connect(level);
+    const queue=waiting;
+    waiting=null;
+    for(const pcm of queue) playPCM(pcm);
+  }).catch(fallback);
+}
+function playPCM(pcm) {
+  if(waiting) {
+    if(waiting.length>=24)waiting.shift();
+    waiting.push(pcm);
+    return;
+  }
+  if(sink) {
+    const bytes=pcm.slice();
+    sink.port.postMessage(bytes,[bytes.buffer]);
+    return;
+  }
+  const now=sound.currentTime;
+  const samples=new DataView(pcm.buffer,pcm.byteOffset,pcm.byteLength);
+  const buffer=sound.createBuffer(2,samples.byteLength/4,48000);
+  for(let ch=0;ch<2;ch++) {
+    const out=buffer.getChannelData(ch);
+    for(let i=0;i<out.length;i++)out[i]=samples.getInt16(i*4+ch*2,true)/32768;
+  }
+  if(nextTime>now+0.35)return;
+  const source=sound.createBufferSource(),gate=sound.createGain();
+  source.buffer=buffer;
+  source.connect(gate).connect(level);
+  if(nextTime<now+0.008) {
+    nextTime=now+0.096;
+    gate.gain.setValueAtTime(0,nextTime);
+    gate.gain.linearRampToValueAtTime(1,nextTime+Math.min(0.005,buffer.duration/2));
+  } else if(tail) tail.gain.cancelScheduledValues(nextTime-0.005);
+  source.start(nextTime);
+  nextTime+=buffer.duration;
+  gate.gain.setValueAtTime(1,nextTime-Math.min(0.005,buffer.duration/2));
+  gate.gain.linearRampToValueAtTime(0,nextTime);
+  tail=gate;
+}
 let sound, level, nextTime = 0, audioNotice;
 let pulseAt = 0;
 function closeAudio() {
   if (sound) ipcRenderer.send("tv-audio-playing",false);
   pulseAt = 0;
   if (sound) void sound.close();
+  sink?.port.close();
+  sink=waiting=tail=null;
   sound = level = undefined;
   nextTime = 0;
 }
@@ -105,24 +166,25 @@ ipcRenderer.on("tv-audio", (_event, data) => {
   try {
     if (data.gain !== undefined) {
       if (!sound) {
-        sound = new AudioContext({latencyHint:"interactive",sampleRate:48000});
+        sound = new AudioContext({latencyHint:"balanced",sampleRate:48000});
         const limiter = sound.createDynamicsCompressor();
         limiter.threshold.value = -6;
         limiter.knee.value = 3;
         limiter.ratio.value = 20;
-        limiter.attack.value = 0.002;
-        limiter.release.value = 0.14;
+        limiter.attack.value = 0.001;
+        limiter.release.value = 0.22;
         level = sound.createGain();
         level.gain.value = 0;
         // Offset Chromium compressor makeup gain and bound sudden peaks.
         const trim = sound.createGain();
-        trim.gain.value = 0.715;
+        trim.gain.value = 0.74;
         const ceiling = sound.createWaveShaper();
         ceiling.curve = Float32Array.from({length:4097}, (_,i) => {
           const x = i / 2048 - 1;
           return Math.abs(x) < 0.8 ? x : Math.sign(x)*(0.8+0.16*Math.tanh((Math.abs(x)-0.8)/0.16));
         });
         level.connect(limiter).connect(trim).connect(ceiling).connect(sound.destination);
+        startPCM(sound);
         void sound.resume().catch(()=>audioMessage("CineOS audio could not start"));
       }
       level.gain.setTargetAtTime(data.gain === -33 ? 0 : 10 ** (data.gain / 20),sound.currentTime,0.015);
@@ -130,19 +192,7 @@ ipcRenderer.on("tv-audio", (_event, data) => {
     }
     if (!sound || !data.pcm) return;
     const now = sound.currentTime;
-    if (nextTime > now + 0.18) return;
-    const samples = new DataView(data.pcm.buffer,data.pcm.byteOffset,data.pcm.byteLength);
-    const audio = sound.createBuffer(2,samples.byteLength/4,48000);
-    for(let ch=0;ch<2;ch++) {
-      const out = audio.getChannelData(ch);
-      for(let i=0;i<out.length;i++) out[i]=samples.getInt16(i*4+ch*2,true)/32768;
-    }
-    const source = sound.createBufferSource();
-    source.buffer = audio;
-    source.connect(level);
-    if(nextTime < now + 0.003) nextTime = now + 0.055;
-    source.start(nextTime);
-    nextTime += audio.duration;
+    playPCM(data.pcm);
     if (sound.state === "running" && now >= pulseAt) {
       ipcRenderer.send("tv-audio-playing",true);
       pulseAt = now + 0.5;
