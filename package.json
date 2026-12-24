@@ -1,0 +1,81 @@
+{
+  "name": "cineos",
+  "version": "0.3.14",
+  "description": "Controller-first cinema for Windows",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "tsc && vite build --base ./",
+    "lint": "eslint src desktop scripts tests",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "node scripts/mixer.mjs && npm run build && electron .",
+    "dist": "node scripts/mixer.mjs && npm run build && electron-builder --win nsis zip --x64",
+    "test:ui": "node tests/ui.mjs",
+    "branding": "node scripts/branding.mjs"
+  },
+  "keywords": [],
+  "author": "CineOS contributors",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "chokidar": "^4.0.3",
+    "koffi": "3.5.1"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^42.11.18",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "lucide-react": "^1.96.0",
+    "playwright-core": "^1.66.1",
+    "png-to-ico": "^3.0.2",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "resedit": "^3.1.1",
+    "simple-icons": "^13.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^7.3.8"
+  },
+  "productName": "CineOS",
+  "build": {
+    "appId": "eu.gamingcat.cineos",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/*.cjs",
+      "LICENSE",
+      "NOTICES.md"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "artifactName": "CineOS-Portable-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "CineOS-Setup-${version}-x64.${ext}",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp"
+    },
+    "asarUnpack": [
+      "node_modules/@koromix/koffi-win32-x64/**/*"
+    ],
+    "npmRebuild": false,
+    "extraResources": [
+      {"from":"build/CineOS-Mixer.exe","to":"CineOS-Mixer.exe"},
+      {
+        "from": "tools/Setup-Google-TV.bat",
+        "to": "Setup-Google-TV.bat"
+      }
+    ]
+  }
+}

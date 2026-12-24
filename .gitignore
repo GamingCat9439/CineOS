@@ -1,0 +1,12 @@
+node_modules/
+release/
+dist/
+trial/
+*.log
+.env*
+*.pfx
+*.pem
+.vscode/
+.DS_Store
+Thumbs.db
+build/CineOS-Mixer.exe
